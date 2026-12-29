@@ -1,0 +1,1523 @@
+<!DOCTYPE html>
+<html lang="ko" class="dark">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <meta name="theme-color" content="#0c0c0e" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+  <title>우리집 가계부 & 육아 대시보드 (실시간 공유)</title>
+  <!-- Tailwind CSS CDN -->
+  <script src="https://cdn.tailwindcss.com"></script>
+  <!-- Pretendard / Inter 폰트 -->
+  <link rel="stylesheet" as="style" crossorigin href="https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.9/dist/web/static/pretendard.min.css" />
+  <script>
+    tailwind.config = {
+      darkMode: 'class',
+      theme: {
+        extend: {
+          fontFamily: {
+            sans: ['Pretendard', 'Inter', 'system-ui', 'sans-serif'],
+          },
+          colors: {
+            darkbg: '#0c0c0e',
+            darkcard: '#141417',
+            darkcard2: '#1a1a1f',
+            darkborder: '#26262c',
+            accent: '#a3e635',
+          }
+        }
+      }
+    };
+  </script>
+  <style>
+    body {
+      font-family: 'Pretendard', 'Inter', -apple-system, BlinkMacSystemFont, sans-serif;
+      -webkit-font-smoothing: antialiased;
+    }
+    /* 커스텀 스크롤바 */
+    ::-webkit-scrollbar { width: 6px; height: 6px; }
+    ::-webkit-scrollbar-track { background: transparent; }
+    ::-webkit-scrollbar-thumb { background: #3f3f46; border-radius: 9999px; }
+    .dark ::-webkit-scrollbar-thumb { background: #2e2e35; }
+    /* 당월/예정 막대 빗금 패턴 */
+    .stripe-bar {
+      background-image: repeating-linear-gradient(
+        -45deg,
+        rgba(245, 158, 11, 0.35),
+        rgba(245, 158, 11, 0.35) 5px,
+        rgba(245, 158, 11, 0.12) 5px,
+        rgba(245, 158, 11, 0.12) 10px
+      );
+    }
+    .tabular-nums { font-variant-numeric: tabular-nums; }
+  </style>
+</head>
+<body class="bg-zinc-100 text-zinc-900 dark:bg-[#0c0c0e] dark:text-zinc-100 min-h-screen flex flex-col lg:flex-row transition-colors duration-200 pb-16 lg:pb-0">
+
+  <!-- 모바일 상단 바 -->
+  <div class="lg:hidden flex items-center justify-between px-4 py-3 bg-white/90 dark:bg-[#111114]/90 backdrop-blur-md border-b border-zinc-200 dark:border-[#26262c] sticky top-0 z-30">
+    <div class="flex items-center gap-2">
+      <div class="w-8 h-8 rounded-lg bg-zinc-900 dark:bg-zinc-100 text-white dark:text-zinc-900 flex items-center justify-center font-bold text-sm">우</div>
+      <div>
+        <div class="text-sm font-bold leading-tight">우리집 가계부</div>
+        <div class="text-[10px] text-zinc-500 dark:text-zinc-400 flex items-center gap-1">
+          <span id="mobileSyncDot" class="w-1.5 h-1.5 rounded-full bg-amber-500"></span>
+          <span id="mobileSyncText">연결 중...</span>
+        </div>
+      </div>
+    </div>
+    <div class="flex items-center gap-1.5">
+      <button onclick="openFamilyModal()" class="p-2 rounded-lg border border-zinc-200 dark:border-[#26262c] hover:bg-zinc-100 dark:hover:bg-zinc-800 text-xs" title="가족 코드 공유">
+        <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="1.8" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M17 20h5v-2a3 3 0 00-5.356-1.857M17 20H7m10 0v-2c0-.656-.126-1.283-.356-1.857M7 20H2v-2a3 3 0 015.356-1.857M7 20v-2c0-.656.126-1.283.356-1.857m0 0a5.002 5.002 0 019.288 0M15 7a3 3 0 11-6 0 3 3 0 016 0z"/></svg>
+      </button>
+      <button onclick="toggleMobileSidebar()" class="p-2 rounded-lg border border-zinc-200 dark:border-[#26262c] hover:bg-zinc-100 dark:hover:bg-zinc-800">
+        <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M4 6h16M4 12h16M4 18h16"/></svg>
+      </button>
+    </div>
+  </div>
+
+  <!-- 사이드바 오버레이 (모바일) -->
+  <div id="sidebarOverlay" onclick="toggleMobileSidebar()" class="fixed inset-0 bg-black/60 z-40 hidden lg:hidden"></div>
+
+  <!-- 왼쪽 고정 사이드바 -->
+  <aside id="sidebar" class="fixed lg:sticky top-0 left-0 z-50 h-screen w-64 shrink-0 bg-white dark:bg-[#111114] border-r border-zinc-200 dark:border-[#26262c] flex flex-col transform -translate-x-full lg:translate-x-0 transition-transform duration-200">
+    <div class="p-5 border-b border-zinc-200 dark:border-[#26262c] flex items-center justify-between">
+      <div class="flex items-center gap-3">
+        <div class="w-9 h-9 rounded-xl bg-zinc-900 dark:bg-zinc-100 text-white dark:text-zinc-900 flex items-center justify-center font-extrabold text-base shadow-sm">우</div>
+        <div>
+          <h1 class="text-sm font-bold tracking-tight">우리집 전용</h1>
+          <p class="text-[11px] text-zinc-500 dark:text-zinc-400">실시간 부부 공유 대시보드</p>
+        </div>
+      </div>
+      <button onclick="toggleMobileSidebar()" class="lg:hidden p-1 text-zinc-400 hover:text-zinc-200">✕</button>
+    </div>
+
+    <nav class="flex-1 overflow-y-auto p-3 space-y-5">
+      <div>
+        <div class="px-3 mb-1.5 text-[10px] font-semibold uppercase tracking-wider text-zinc-400 dark:text-zinc-500">자산 및 기록</div>
+        <button data-tab="dashboard" onclick="switchTab('dashboard')" class="nav-btn w-full flex items-center gap-2.5 px-3 py-2.5 rounded-xl text-sm font-medium transition-colors">
+          <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="1.8" viewBox="0 0 24 24"><rect x="3" y="3" width="7" height="7" rx="1"/><rect x="14" y="3" width="7" height="7" rx="1"/><rect x="14" y="14" width="7" height="7" rx="1"/><rect x="3" y="14" width="7" height="7" rx="1"/></svg>
+          메인 대시보드
+        </button>
+        <button data-tab="ledger" onclick="switchTab('ledger')" class="nav-btn w-full flex items-center gap-2.5 px-3 py-2.5 rounded-xl text-sm font-medium transition-colors">
+          <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="1.8" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M9 5H7a2 2 0 00-2 2v12a2 2 0 002 2h10a2 2 0 002-2V7a2 2 0 00-2-2h-2M9 5a2 2 0 002 2h2a2 2 0 002-2M9 5a2 2 0 012-2h2a2 2 0 012 2m-6 9l2 2 4-4"/></svg>
+          가계부 내역
+        </button>
+        <button data-tab="budget" onclick="switchTab('budget')" class="nav-btn w-full flex items-center gap-2.5 px-3 py-2.5 rounded-xl text-sm font-medium transition-colors">
+          <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="1.8" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M12 8c-1.657 0-3 .895-3 2s1.343 2 3 2 3 .895 3 2-1.343 2-3 2m0-8c1.11 0 2.08.402 2.599 1M12 8V7m0 1v8m0 0v1m0-1c-1.11 0-2.08-.402-2.599-1M21 12a9 9 0 11-18 0 9 9 0 0118 0z"/></svg>
+          고정비 & 예산 관리
+        </button>
+      </div>
+
+      <div>
+        <div class="px-3 mb-1.5 text-[10px] font-semibold uppercase tracking-wider text-zinc-400 dark:text-zinc-500">육아 및 일정</div>
+        <button data-tab="childcare" onclick="switchTab('childcare')" class="nav-btn w-full flex items-center gap-2.5 px-3 py-2.5 rounded-xl text-sm font-medium transition-colors">
+          <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="1.8" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M14.828 14.828a4 4 0 01-5.656 0M9 10h.01M15 10h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z"/></svg>
+          우리 육아 관리
+        </button>
+        <button data-tab="leave" onclick="switchTab('leave')" class="nav-btn w-full flex items-center gap-2.5 px-3 py-2.5 rounded-xl text-sm font-medium transition-colors">
+          <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="1.8" viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="18" rx="2"/><path stroke-linecap="round" stroke-linejoin="round" d="M16 2v4M8 2v4M3 10h18"/></svg>
+          연차 / 돌봄 관리
+        </button>
+      </div>
+
+      <!-- 작성자 프로필 선택 (아빠 / 엄마) -->
+      <div class="px-2 pt-2">
+        <div class="p-3 rounded-xl bg-zinc-50 dark:bg-[#1a1a1f] border border-zinc-200 dark:border-[#26262c] space-y-2">
+          <div class="text-[10px] font-semibold text-zinc-500 dark:text-zinc-400 uppercase tracking-wider">내 작성자 태그</div>
+          <div class="grid grid-cols-2 gap-1.5">
+            <button id="authorBtnDad" onclick="setAuthor('아빠')" class="py-1.5 rounded-lg text-xs font-semibold transition">👨 아빠</button>
+            <button id="authorBtnMom" onclick="setAuthor('엄마')" class="py-1.5 rounded-lg text-xs font-semibold transition">👩 엄마</button>
+          </div>
+        </div>
+      </div>
+    </nav>
+
+    <!-- 하단 프로필 요약 -->
+    <div class="p-4 border-t border-zinc-200 dark:border-[#26262c]">
+      <div class="flex items-center gap-3">
+        <div class="w-9 h-9 rounded-full bg-zinc-200 dark:bg-zinc-800 flex items-center justify-center text-sm font-bold">👶</div>
+        <div class="min-w-0">
+          <div class="text-xs font-semibold truncate">배우리 <span class="text-[10px] font-normal text-zinc-500">2025.11.03생</span></div>
+          <div id="sidebarChildAge" class="text-[11px] text-zinc-500 dark:text-zinc-400">생후 계산 중...</div>
+        </div>
+      </div>
+    </div>
+  </aside>
+
+  <!-- 메인 콘텐츠 영역 -->
+  <div class="flex-1 flex flex-col min-w-0">
+    <!-- 상단 헤더 바 -->
+    <header class="sticky top-0 z-20 bg-white/80 dark:bg-[#0c0c0e]/85 backdrop-blur-md border-b border-zinc-200 dark:border-[#26262c] px-4 lg:px-8 py-3.5 flex flex-wrap items-center justify-between gap-3">
+      <div class="flex items-center gap-3">
+        <h2 id="pageTitle" class="text-lg font-bold tracking-tight">메인 대시보드</h2>
+        <span id="syncStatusBadge" class="inline-flex items-center gap-1.5 text-[11px] px-2.5 py-0.5 rounded-full bg-zinc-200/70 dark:bg-[#1a1a1f] text-zinc-600 dark:text-zinc-400 border border-zinc-300/60 dark:border-[#26262c]">
+          <span id="syncStatusDot" class="w-1.5 h-1.5 rounded-full bg-amber-500 animate-pulse"></span>
+          <span id="lastSavedText">클라우드 연결 중...</span>
+        </span>
+      </div>
+
+      <div class="flex items-center gap-2">
+        <button onclick="openFamilyModal()" class="px-3 py-2 rounded-lg border border-zinc-200 dark:border-[#26262c] bg-white dark:bg-[#141417] hover:bg-zinc-100 dark:hover:bg-[#1f1f25] text-xs font-semibold flex items-center gap-1.5 transition">
+          <svg class="w-3.5 h-3.5 text-emerald-500" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M17 20h5v-2a3 3 0 00-5.356-1.857M17 20H7m10 0v-2c0-.656-.126-1.283-.356-1.857M7 20H2v-2a3 3 0 015.356-1.857M7 20v-2c0-.656.126-1.283.356-1.857m0 0a5.002 5.002 0 019.288 0M15 7a3 3 0 11-6 0 3 3 0 016 0z"/></svg>
+          <span class="hidden sm:inline">가족 코드</span>
+          <span id="headerRoomBadge" class="font-mono text-[11px] text-zinc-500 dark:text-zinc-400">우리집</span>
+        </button>
+        <button onclick="toggleTheme()" title="테마 전환" class="p-2 rounded-lg border border-zinc-200 dark:border-[#26262c] bg-white dark:bg-[#141417] hover:bg-zinc-100 dark:hover:bg-[#1f1f25] text-xs font-medium flex items-center gap-1.5 transition">
+          <svg class="w-4 h-4 hidden dark:block" fill="none" stroke="currentColor" stroke-width="1.8" viewBox="0 0 24 24"><circle cx="12" cy="12" r="5"/><path d="M12 1v2M12 21v2M4.22 4.22l1.42 1.42M18.36 18.36l1.42 1.42M1 12h2M21 12h2M4.22 19.78l1.42-1.42M18.36 5.64l1.42-1.42"/></svg>
+          <svg class="w-4 h-4 block dark:hidden" fill="none" stroke="currentColor" stroke-width="1.8" viewBox="0 0 24 24"><path d="M21 12.79A9 9 0 1111.21 3 7 7 0 0021 12.79z"/></svg>
+        </button>
+        <button onclick="openBackupModal()" class="px-3 py-2 rounded-lg border border-zinc-200 dark:border-[#26262c] bg-white dark:bg-[#141417] hover:bg-zinc-100 dark:hover:bg-[#1f1f25] text-xs font-medium flex items-center gap-1.5 transition">
+          <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" stroke-width="1.8" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-8l-4-4m0 0L8 8m4-4v12"/></svg>
+          <span class="hidden sm:inline">백업·복원</span>
+        </button>
+        <button onclick="exportCSV()" class="px-3 py-2 rounded-lg bg-zinc-900 dark:bg-zinc-100 text-white dark:text-zinc-900 hover:opacity-90 text-xs font-semibold flex items-center gap-1.5 transition">
+          <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-4l-4 4m0 0l-4-4m4 4V4"/></svg>
+          <span class="hidden sm:inline">전체 엑셀</span>
+        </button>
+      </div>
+    </header>
+
+    <!-- 페이지 본문 -->
+    <main class="flex-1 p-4 lg:p-8 max-w-7xl w-full mx-auto space-y-6">
+
+      <!-- ==================== 1. 메인 대시보드 ==================== -->
+      <section id="tab-dashboard" class="tab-content space-y-5">
+        <div class="flex items-center justify-between text-xs text-zinc-500 dark:text-zinc-400">
+          <div id="todayDateBanner" class="flex items-center gap-1.5 font-medium"></div>
+          <button onclick="switchTab('ledger')" class="px-3 py-1.5 rounded-lg border border-zinc-200 dark:border-[#26262c] bg-white dark:bg-[#141417] hover:bg-zinc-100 dark:hover:bg-[#1f1f25] text-xs font-medium text-zinc-700 dark:text-zinc-300 transition">
+            + 내역 빠르게 기록
+          </button>
+        </div>
+
+        <!-- 상단 메인 2열 카드 -->
+        <div class="grid grid-cols-1 lg:grid-cols-12 gap-5">
+          <!-- 이번 달 남은 예산 -->
+          <div class="lg:col-span-7 relative overflow-hidden rounded-2xl border border-zinc-200 dark:border-[#26262c] bg-white dark:bg-[#141417] p-6 flex flex-col justify-between min-h-[190px]">
+            <div class="absolute inset-0 bg-gradient-to-br from-zinc-900/5 via-transparent to-zinc-900/10 dark:from-zinc-700/20 dark:via-transparent dark:to-black/40 pointer-events-none"></div>
+            <div class="relative">
+              <div class="flex items-center justify-between mb-3">
+                <span class="text-xs font-medium text-zinc-500 dark:text-zinc-400">이번 달 남은 예산 (목표 예산 기준)</span>
+                <span id="dashMonthBadge" class="text-[11px] px-2 py-0.5 rounded-md bg-zinc-100 dark:bg-[#222228] text-zinc-600 dark:text-zinc-300 font-medium"></span>
+              </div>
+              <div class="flex items-baseline gap-1.5">
+                <span id="dashRemainingBudget" class="text-4xl sm:text-5xl font-extrabold tracking-tight tabular-nums">0</span>
+                <span class="text-xl font-bold text-zinc-500 dark:text-zinc-400">원</span>
+              </div>
+              <div class="mt-3 flex flex-wrap items-center gap-x-4 gap-y-1 text-xs text-zinc-500 dark:text-zinc-400">
+                <span>총 수입 <strong id="dashTotalIncome" class="text-zinc-900 dark:text-zinc-100 font-semibold tabular-nums">0원</strong></span>
+                <span class="text-zinc-300 dark:text-zinc-700">|</span>
+                <span>총 지출 <strong id="dashTotalExpense" class="text-rose-500 font-semibold tabular-nums">0원</strong></span>
+                <span class="text-zinc-300 dark:text-zinc-700">|</span>
+                <span>고정비 <strong id="dashTotalFixed" class="text-zinc-900 dark:text-zinc-100 font-semibold tabular-nums">0원</strong></span>
+              </div>
+            </div>
+            <div class="relative mt-5 pt-4 border-t border-zinc-200/70 dark:border-[#26262c] flex items-center justify-between text-xs">
+              <span class="text-zinc-500 dark:text-zinc-400">월 목표 예산 <strong id="dashGoalBudget" class="text-zinc-800 dark:text-zinc-200 tabular-nums">0원</strong></span>
+              <span id="dashBudgetStatusBadge" class="px-2 py-0.5 rounded-md text-[11px] font-semibold"></span>
+            </div>
+          </div>
+
+          <!-- 배우리 성장 정보 카드 -->
+          <div class="lg:col-span-5 rounded-2xl border border-zinc-200 dark:border-[#26262c] bg-white dark:bg-[#141417] p-6 flex flex-col justify-between min-h-[190px]">
+            <div>
+              <div class="flex items-center justify-between mb-3">
+                <span class="text-xs font-medium text-zinc-500 dark:text-zinc-400 flex items-center gap-1.5">👶 우리 성장 정보</span>
+                <button onclick="switchTab('childcare')" class="text-[11px] px-2.5 py-1 rounded-md border border-zinc-200 dark:border-[#2a2a32] hover:bg-zinc-100 dark:hover:bg-[#1f1f25] transition">육아 상세</button>
+              </div>
+              <div class="flex items-baseline justify-between gap-2">
+                <div id="dashChildMonths" class="text-3xl font-extrabold tracking-tight tabular-nums">생후 0개월</div>
+                <span id="dashChildDaysBadge" class="text-xs px-2.5 py-1 rounded-lg bg-zinc-100 dark:bg-[#222228] font-semibold tabular-nums">D+0</span>
+              </div>
+              <p class="mt-1.5 text-xs text-zinc-500 dark:text-zinc-400">
+                <strong class="text-zinc-800 dark:text-zinc-200">배우리</strong> · 2025.11.03 출생 · <span id="dashNextBirthday" class="font-medium text-amber-600 dark:text-amber-400">다음 생일 계산 중</span>
+              </p>
+            </div>
+            <div class="mt-5 pt-4 border-t border-zinc-200/70 dark:border-[#26262c] grid grid-cols-2 gap-3 text-xs">
+              <div>
+                <div class="text-zinc-500 dark:text-zinc-400">접종/검진 완료</div>
+                <div id="dashCheckupProgress" class="font-bold mt-0.5 text-sm tabular-nums">0 / 0건</div>
+              </div>
+              <div class="text-right">
+                <div class="text-zinc-500 dark:text-zinc-400">이번 달 육아비</div>
+                <div id="dashChildExpenseSmall" class="font-bold mt-0.5 text-sm text-emerald-600 dark:text-emerald-400 tabular-nums">0원</div>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <!-- 실시간 생활비/예산 진행률 바 -->
+        <div class="rounded-2xl border border-zinc-200 dark:border-[#26262c] bg-white dark:bg-[#141417] p-5">
+          <div class="flex flex-wrap items-center justify-between gap-2 mb-4">
+            <div class="flex items-center gap-2">
+              <span class="text-sm font-bold">실시간 예산 소진 흐름</span>
+              <span class="inline-flex items-center gap-1 text-[11px] px-2 py-0.5 rounded-full bg-zinc-100 dark:bg-[#1e1e24] text-zinc-500 dark:text-zinc-400">
+                <span class="w-1.5 h-1.5 rounded-full bg-emerald-500 animate-pulse"></span> 실시간 동기화
+              </span>
+            </div>
+            <div class="text-xs text-zinc-500 dark:text-zinc-400">
+              하루 권장 지출: <strong id="dashDailyAllowance" class="text-zinc-900 dark:text-zinc-100 tabular-nums">0원</strong>
+            </div>
+          </div>
+
+          <div class="space-y-3">
+            <div>
+              <div class="flex justify-between text-xs mb-1.5">
+                <span class="text-zinc-500 dark:text-zinc-400">이번 달 경과율</span>
+                <span id="dashMonthElapsedText" class="font-semibold tabular-nums">0%</span>
+              </div>
+              <div class="w-full h-2.5 rounded-full bg-zinc-200 dark:bg-[#232329] overflow-hidden">
+                <div id="dashMonthElapsedBar" class="h-full bg-zinc-500 dark:bg-zinc-400 rounded-full transition-all duration-500" style="width:0%"></div>
+              </div>
+            </div>
+            <div>
+              <div class="flex justify-between text-xs mb-1.5">
+                <span class="text-zinc-500 dark:text-zinc-400">예산 소진율</span>
+                <span id="dashBudgetUsedText" class="font-semibold tabular-nums">0%</span>
+              </div>
+              <div class="w-full h-2.5 rounded-full bg-zinc-200 dark:bg-[#232329] overflow-hidden">
+                <div id="dashBudgetUsedBar" class="h-full bg-emerald-500 rounded-full transition-all duration-500" style="width:0%"></div>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <!-- 4개 KPI 카드 -->
+        <div class="grid grid-cols-2 lg:grid-cols-4 gap-4">
+          <div class="rounded-2xl border border-zinc-200 dark:border-[#26262c] bg-white dark:bg-[#141417] p-5">
+            <div class="text-xs text-zinc-500 dark:text-zinc-400">연간 누적 저축 (수입-지출)</div>
+            <div class="mt-2 flex items-baseline gap-1">
+              <span id="kpiAnnualSavings" class="text-xl sm:text-2xl font-extrabold tabular-nums">0</span>
+              <span class="text-xs text-zinc-500">원</span>
+            </div>
+            <div class="mt-2 text-[11px] text-zinc-500 dark:text-zinc-400">2026년 전체 기록 기준</div>
+          </div>
+          <div class="rounded-2xl border border-zinc-200 dark:border-[#26262c] bg-white dark:bg-[#141417] p-5">
+            <div class="text-xs text-zinc-500 dark:text-zinc-400">이번 달 육아비 지출</div>
+            <div class="mt-2 flex items-baseline gap-1">
+              <span id="kpiMonthlyChild" class="text-xl sm:text-2xl font-extrabold tabular-nums text-emerald-600 dark:text-emerald-400">0</span>
+              <span class="text-xs text-zinc-500">원</span>
+            </div>
+            <div class="mt-2 text-[11px] text-zinc-500 dark:text-zinc-400">육아비 · 병원/약국 합계</div>
+          </div>
+          <div class="rounded-2xl border border-zinc-200 dark:border-[#26262c] bg-white dark:bg-[#141417] p-5">
+            <div class="text-xs text-zinc-500 dark:text-zinc-400">잔여 돌봄 / 연차</div>
+            <div class="mt-2 flex items-baseline gap-1">
+              <span id="kpiLeaveRemaining" class="text-xl sm:text-2xl font-extrabold tabular-nums">0</span>
+              <span class="text-xs text-zinc-500">일</span>
+            </div>
+            <div id="kpiLeaveUsedSub" class="mt-2 text-[11px] text-zinc-500 dark:text-zinc-400">사용 0일</div>
+          </div>
+          <div class="rounded-2xl border border-zinc-200 dark:border-[#26262c] bg-white dark:bg-[#141417] p-5">
+            <div class="text-xs text-zinc-500 dark:text-zinc-400">월 고정비 합계</div>
+            <div class="mt-2 flex items-baseline gap-1">
+              <span id="kpiFixedTotal" class="text-xl sm:text-2xl font-extrabold tabular-nums">0</span>
+              <span class="text-xs text-zinc-500">원</span>
+            </div>
+            <div id="kpiFixedCountSub" class="mt-2 text-[11px] text-zinc-500 dark:text-zinc-400">총 0건 등록됨</div>
+          </div>
+        </div>
+
+        <!-- 하단 2열: 월별 막대 그래프 & 다가오는 일정 -->
+        <div class="grid grid-cols-1 lg:grid-cols-12 gap-5">
+          <!-- 월별 지출/육아비 막대 그래프 -->
+          <div class="lg:col-span-8 rounded-2xl border border-zinc-200 dark:border-[#26262c] bg-white dark:bg-[#141417] p-6">
+            <div class="flex flex-wrap items-center justify-between gap-2 mb-6">
+              <div>
+                <h3 class="text-sm font-bold">2026년 월별 지출 및 육아비</h3>
+                <p class="text-[11px] text-zinc-500 dark:text-zinc-400 mt-0.5">단위: 만 원 (확정 월 실선 / 당월·예정 월 빗금)</p>
+              </div>
+              <div class="flex items-center gap-3 text-[11px] text-zinc-500 dark:text-zinc-400">
+                <span class="flex items-center gap-1"><span class="w-2.5 h-2.5 rounded-sm bg-zinc-400 dark:bg-zinc-500"></span> 전체 지출</span>
+                <span class="flex items-center gap-1"><span class="w-2.5 h-2.5 rounded-sm bg-emerald-500"></span> 육아비</span>
+                <span class="flex items-center gap-1"><span class="w-2.5 h-2.5 rounded-sm stripe-bar border border-amber-500/40"></span> 당월</span>
+              </div>
+            </div>
+            <div id="monthlyChartContainer" class="h-56 flex items-end justify-between gap-1.5 sm:gap-3 pt-6 px-1"></div>
+          </div>
+
+          <!-- 다가오는 일정 카드 -->
+          <div class="lg:col-span-4 rounded-2xl border border-zinc-200 dark:border-[#26262c] bg-white dark:bg-[#141417] p-6 flex flex-col">
+            <div class="flex items-center justify-between mb-4">
+              <h3 class="text-sm font-bold">다가오는 일정</h3>
+              <button onclick="switchTab('childcare')" class="text-[11px] text-zinc-500 hover:text-zinc-900 dark:hover:text-zinc-200">전체 보기 →</button>
+            </div>
+            <div id="upcomingEventsList" class="space-y-2.5 flex-1"></div>
+          </div>
+        </div>
+      </section>
+
+      <!-- ==================== 2. 가계부 내역 ==================== -->
+      <section id="tab-ledger" class="tab-content hidden space-y-5">
+        <!-- 입력 폼 -->
+        <div class="rounded-2xl border border-zinc-200 dark:border-[#26262c] bg-white dark:bg-[#141417] p-6">
+          <div class="flex items-center justify-between mb-4">
+            <div class="flex items-center gap-2">
+              <h3 id="ledgerFormTitle" class="text-sm font-bold">새 수입 / 지출 기록</h3>
+              <span id="formAuthorBadge" class="text-[11px] px-2 py-0.5 rounded-full bg-zinc-200 dark:bg-zinc-800 font-semibold">👨 아빠</span>
+            </div>
+            <button id="cancelEditBtn" onclick="resetLedgerForm()" class="hidden text-xs px-2.5 py-1 rounded-md border border-zinc-300 dark:border-zinc-700 text-zinc-600 dark:text-zinc-300">수정 취소</button>
+          </div>
+          <form id="ledgerForm" onsubmit="handleLedgerSubmit(event)" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-6 gap-3">
+            <input type="hidden" id="editTxId" value="" />
+            <div>
+              <label class="block text-[11px] text-zinc-500 mb-1">날짜</label>
+              <input id="txDate" type="date" required class="w-full px-3 py-2 rounded-lg text-sm bg-zinc-50 dark:bg-[#1a1a1f] border border-zinc-200 dark:border-[#2c2c34] focus:outline-none focus:ring-2 focus:ring-zinc-500" />
+            </div>
+            <div>
+              <label class="block text-[11px] text-zinc-500 mb-1">구분</label>
+              <select id="txType" onchange="updateCategoryOptions()" class="w-full px-3 py-2 rounded-lg text-sm bg-zinc-50 dark:bg-[#1a1a1f] border border-zinc-200 dark:border-[#2c2c34] focus:outline-none focus:ring-2 focus:ring-zinc-500">
+                <option value="expense">지출</option>
+                <option value="income">수입</option>
+              </select>
+            </div>
+            <div>
+              <label class="block text-[11px] text-zinc-500 mb-1">카테고리</label>
+              <select id="txCategory" class="w-full px-3 py-2 rounded-lg text-sm bg-zinc-50 dark:bg-[#1a1a1f] border border-zinc-200 dark:border-[#2c2c34] focus:outline-none focus:ring-2 focus:ring-zinc-500"></select>
+            </div>
+            <div>
+              <label class="block text-[11px] text-zinc-500 mb-1">금액 (원)</label>
+              <input id="txAmount" type="number" min="1" step="1" placeholder="예: 45000" required class="w-full px-3 py-2 rounded-lg text-sm bg-zinc-50 dark:bg-[#1a1a1f] border border-zinc-200 dark:border-[#2c2c34] focus:outline-none focus:ring-2 focus:ring-zinc-500 tabular-nums" />
+            </div>
+            <div>
+              <label class="block text-[11px] text-zinc-500 mb-1">메모 / 상세</label>
+              <input id="txMemo" type="text" placeholder="예: 기저귀 3팩, 마트 장보기" class="w-full px-3 py-2 rounded-lg text-sm bg-zinc-50 dark:bg-[#1a1a1f] border border-zinc-200 dark:border-[#2c2c34] focus:outline-none focus:ring-2 focus:ring-zinc-500" />
+            </div>
+            <div class="flex items-end">
+              <button type="submit" id="ledgerSubmitBtn" class="w-full py-2 px-4 rounded-lg bg-zinc-900 dark:bg-zinc-100 text-white dark:text-zinc-900 font-semibold text-sm hover:opacity-90 transition">
+                + 내역 추가
+              </button>
+            </div>
+          </form>
+        </div>
+
+        <!-- 검색/필터 및 테이블 -->
+        <div class="rounded-2xl border border-zinc-200 dark:border-[#26262c] bg-white dark:bg-[#141417] overflow-hidden">
+          <div class="p-4 border-b border-zinc-200 dark:border-[#26262c] flex flex-wrap items-center justify-between gap-3">
+            <h3 class="text-sm font-bold">거래 내역 리스트 <span id="txCountBadge" class="ml-1 text-xs font-normal text-zinc-500">(0건)</span></h3>
+            <div class="flex flex-wrap items-center gap-2">
+              <input id="filterSearch" type="text" oninput="renderLedger()" placeholder="메모·카테고리·작성자..." class="px-3 py-1.5 rounded-lg text-xs bg-zinc-50 dark:bg-[#1a1a1f] border border-zinc-200 dark:border-[#2c2c34] focus:outline-none" />
+              <select id="filterType" onchange="renderLedger()" class="px-3 py-1.5 rounded-lg text-xs bg-zinc-50 dark:bg-[#1a1a1f] border border-zinc-200 dark:border-[#2c2c34]">
+                <option value="all">전체 구분</option>
+                <option value="expense">지출만</option>
+                <option value="income">수입만</option>
+              </select>
+              <select id="filterMonth" onchange="renderLedger()" class="px-3 py-1.5 rounded-lg text-xs bg-zinc-50 dark:bg-[#1a1a1f] border border-zinc-200 dark:border-[#2c2c34]">
+                <option value="all">전체 월</option>
+              </select>
+            </div>
+          </div>
+          <div class="overflow-x-auto">
+            <table class="w-full text-sm text-left">
+              <thead class="text-[11px] uppercase text-zinc-500 dark:text-zinc-400 bg-zinc-50 dark:bg-[#18181d] border-b border-zinc-200 dark:border-[#26262c]">
+                <tr>
+                  <th class="px-4 py-3">날짜</th>
+                  <th class="px-4 py-3">작성자</th>
+                  <th class="px-4 py-3">구분</th>
+                  <th class="px-4 py-3">카테고리</th>
+                  <th class="px-4 py-3">메모</th>
+                  <th class="px-4 py-3 text-right">금액</th>
+                  <th class="px-4 py-3 text-center">관리</th>
+                </tr>
+              </thead>
+              <tbody id="ledgerTableBody" class="divide-y divide-zinc-200/70 dark:divide-[#232329]"></tbody>
+            </table>
+          </div>
+        </div>
+      </section>
+
+      <!-- ==================== 3. 고정비 & 예산 관리 ==================== -->
+      <section id="tab-budget" class="tab-content hidden space-y-5">
+        <div class="grid grid-cols-1 lg:grid-cols-12 gap-5">
+          <!-- 월 목표 예산 설정 -->
+          <div class="lg:col-span-5 rounded-2xl border border-zinc-200 dark:border-[#26262c] bg-white dark:bg-[#141417] p-6 space-y-5">
+            <div>
+              <h3 class="text-sm font-bold mb-1">월별 목표 생활비 예산</h3>
+              <p class="text-xs text-zinc-500 dark:text-zinc-400">고정비를 포함한 전체 월 지출 목표액을 설정합니다.</p>
+            </div>
+            <div class="flex gap-2">
+              <input id="monthlyBudgetInput" type="number" min="0" step="10000" class="flex-1 px-3 py-2 rounded-lg text-sm bg-zinc-50 dark:bg-[#1a1a1f] border border-zinc-200 dark:border-[#2c2c34] tabular-nums" />
+              <button onclick="saveMonthlyBudget()" class="px-4 py-2 rounded-lg bg-zinc-900 dark:bg-zinc-100 text-white dark:text-zinc-900 text-xs font-semibold hover:opacity-90">저장</button>
+            </div>
+
+            <div class="pt-4 border-t border-zinc-200 dark:border-[#26262c]">
+              <h4 class="text-xs font-bold mb-3">카테고리별 이번 달 예산 사용률</h4>
+              <div id="categoryBudgetBars" class="space-y-3"></div>
+            </div>
+          </div>
+
+          <!-- 고정비 목록 -->
+          <div class="lg:col-span-7 rounded-2xl border border-zinc-200 dark:border-[#26262c] bg-white dark:bg-[#141417] p-6 space-y-5">
+            <div class="flex items-center justify-between">
+              <div>
+                <h3 class="text-sm font-bold">매월 고정 지출 관리</h3>
+                <p class="text-xs text-zinc-500 dark:text-zinc-400">합계: <strong id="fixedSumHeader" class="text-zinc-900 dark:text-zinc-100 tabular-nums">0원</strong></p>
+              </div>
+            </div>
+
+            <form onsubmit="handleFixedSubmit(event)" class="grid grid-cols-1 sm:grid-cols-12 gap-2">
+              <input id="fixedName" type="text" required placeholder="항목명 (예: 주택대출 이자)" class="sm:col-span-5 px-3 py-2 rounded-lg text-sm bg-zinc-50 dark:bg-[#1a1a1f] border border-zinc-200 dark:border-[#2c2c34]" />
+              <input id="fixedAmount" type="number" required min="1" placeholder="금액 (원)" class="sm:col-span-3 px-3 py-2 rounded-lg text-sm bg-zinc-50 dark:bg-[#1a1a1f] border border-zinc-200 dark:border-[#2c2c34] tabular-nums" />
+              <input id="fixedDay" type="number" required min="1" max="31" placeholder="결제일(1~31)" class="sm:col-span-2 px-3 py-2 rounded-lg text-sm bg-zinc-50 dark:bg-[#1a1a1f] border border-zinc-200 dark:border-[#2c2c34] tabular-nums" />
+              <button type="submit" class="sm:col-span-2 py-2 px-3 rounded-lg bg-zinc-900 dark:bg-zinc-100 text-white dark:text-zinc-900 text-xs font-semibold hover:opacity-90">추가</button>
+            </form>
+
+            <div class="overflow-x-auto">
+              <table class="w-full text-sm text-left">
+                <thead class="text-[11px] text-zinc-500 bg-zinc-50 dark:bg-[#18181d] border-b border-zinc-200 dark:border-[#26262c]">
+                  <tr>
+                    <th class="px-3 py-2.5">항목</th>
+                    <th class="px-3 py-2.5">결제일</th>
+                    <th class="px-3 py-2.5 text-right">금액</th>
+                    <th class="px-3 py-2.5 text-center">삭제</th>
+                  </tr>
+                </thead>
+                <tbody id="fixedTableBody" class="divide-y divide-zinc-200/70 dark:divide-[#232329]"></tbody>
+              </table>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- ==================== 4. 우리 육아 관리 ==================== -->
+      <section id="tab-childcare" class="tab-content hidden space-y-5">
+        <!-- 성장 요약 카드 -->
+        <div class="grid grid-cols-1 sm:grid-cols-3 gap-4">
+          <div class="rounded-2xl border border-zinc-200 dark:border-[#26262c] bg-white dark:bg-[#141417] p-5">
+            <div class="text-xs text-zinc-500 dark:text-zinc-400">배우리 생후 개월 수</div>
+            <div id="ccAgeMonths" class="text-3xl font-extrabold mt-2 tabular-nums">0개월</div>
+            <div id="ccAgeDays" class="text-xs text-zinc-500 mt-1 tabular-nums">출생일: 2025-11-03</div>
+          </div>
+          <div class="rounded-2xl border border-zinc-200 dark:border-[#26262c] bg-white dark:bg-[#141417] p-5">
+            <div class="text-xs text-zinc-500 dark:text-zinc-400">다음 생일 (돌/두돌)</div>
+            <div id="ccNextBday" class="text-3xl font-extrabold mt-2 text-amber-600 dark:text-amber-400 tabular-nums">D-0</div>
+            <div id="ccNextBdayDate" class="text-xs text-zinc-500 mt-1">매년 11월 3일</div>
+          </div>
+          <div class="rounded-2xl border border-zinc-200 dark:border-[#26262c] bg-white dark:bg-[#141417] p-5">
+            <div class="text-xs text-zinc-500 dark:text-zinc-400">누적 육아비 지출 (2026년)</div>
+            <div id="ccTotalExpense" class="text-3xl font-extrabold mt-2 text-emerald-600 dark:text-emerald-400 tabular-nums">0원</div>
+            <div class="text-xs text-zinc-500 mt-1">육아비 및 소아과 병원비 합산</div>
+          </div>
+        </div>
+
+        <div class="grid grid-cols-1 lg:grid-cols-12 gap-5">
+          <!-- 예방접종 & 영유아 검진 체크리스트 -->
+          <div class="lg:col-span-7 rounded-2xl border border-zinc-200 dark:border-[#26262c] bg-white dark:bg-[#141417] p-6">
+            <div class="flex items-center justify-between mb-4">
+              <div>
+                <h3 class="text-sm font-bold">영유아 건강검진 · 예방접종 체크리스트</h3>
+                <p class="text-xs text-zinc-500 mt-0.5">부부가 실시간으로 체크하고 접종일/병원 메모를 공유합니다.</p>
+              </div>
+              <span id="ccDoneRatio" class="text-xs font-bold px-2.5 py-1 rounded-full bg-emerald-500/15 text-emerald-600 dark:text-emerald-400 tabular-nums">0 / 0</span>
+            </div>
+            <div id="checkupListContainer" class="space-y-2.5 max-h-[460px] overflow-y-auto pr-1"></div>
+          </div>
+
+          <!-- 육아비 세부 분석 -->
+          <div class="lg:col-span-5 rounded-2xl border border-zinc-200 dark:border-[#26262c] bg-white dark:bg-[#141417] p-6 flex flex-col">
+            <h3 class="text-sm font-bold mb-1">육아비 세부 키워드 분석</h3>
+            <p class="text-xs text-zinc-500 mb-5">가계부 메모 키워드 기준으로 자동 분류됩니다.</p>
+            <div id="ccDonutContainer" class="flex items-center justify-center my-3"></div>
+            <div id="ccBreakdownBars" class="space-y-3 mt-4 flex-1"></div>
+          </div>
+        </div>
+      </section>
+
+      <!-- ==================== 5. 연차 / 돌봄 관리 ==================== -->
+      <section id="tab-leave" class="tab-content hidden space-y-5">
+        <div class="grid grid-cols-1 sm:grid-cols-3 gap-4">
+          <div class="rounded-2xl border border-zinc-200 dark:border-[#26262c] bg-white dark:bg-[#141417] p-5">
+            <div class="text-xs text-zinc-500 dark:text-zinc-400">올해 발생 연차 (부부 합산/기준)</div>
+            <div class="mt-2 flex items-center gap-2">
+              <input id="leaveTotalInput" type="number" step="0.5" min="0" onchange="saveTotalLeave()" class="w-24 text-2xl font-extrabold bg-transparent border-b border-zinc-300 dark:border-zinc-700 focus:outline-none tabular-nums" />
+              <span class="text-sm text-zinc-500">일</span>
+            </div>
+          </div>
+          <div class="rounded-2xl border border-zinc-200 dark:border-[#26262c] bg-white dark:bg-[#141417] p-5">
+            <div class="text-xs text-zinc-500 dark:text-zinc-400">사용 완료</div>
+            <div id="leaveUsedDisplay" class="text-3xl font-extrabold mt-2 tabular-nums">0일</div>
+          </div>
+          <div class="rounded-2xl border border-zinc-200 dark:border-[#26262c] bg-white dark:bg-[#141417] p-5">
+            <div class="text-xs text-zinc-500 dark:text-zinc-400">잔여 연차</div>
+            <div id="leaveRemainingDisplay" class="text-3xl font-extrabold mt-2 text-emerald-600 dark:text-emerald-400 tabular-nums">0일</div>
+          </div>
+        </div>
+
+        <div class="rounded-2xl border border-zinc-200 dark:border-[#26262c] bg-white dark:bg-[#141417] p-6 space-y-5">
+          <h3 class="text-sm font-bold">연차 / 돌봄휴가 사용 내역 등록</h3>
+          <form onsubmit="handleLeaveSubmit(event)" class="grid grid-cols-1 sm:grid-cols-12 gap-3">
+            <input id="leaveDate" type="date" required class="sm:col-span-2 px-3 py-2 rounded-lg text-sm bg-zinc-50 dark:bg-[#1a1a1f] border border-zinc-200 dark:border-[#2c2c34]" />
+            <select id="leavePerson" class="sm:col-span-2 px-3 py-2 rounded-lg text-sm bg-zinc-50 dark:bg-[#1a1a1f] border border-zinc-200 dark:border-[#2c2c34]">
+              <option value="아빠">👨 아빠</option>
+              <option value="엄마">👩 엄마</option>
+            </select>
+            <select id="leaveType" onchange="autoFillLeaveDays()" class="sm:col-span-2 px-3 py-2 rounded-lg text-sm bg-zinc-50 dark:bg-[#1a1a1f] border border-zinc-200 dark:border-[#2c2c34]">
+              <option value="연차">연차</option>
+              <option value="반차">반차</option>
+              <option value="돌봄휴가">돌봄휴가</option>
+              <option value="특별휴가">특별휴가</option>
+            </select>
+            <input id="leaveDays" type="number" step="0.5" min="0" value="1" required placeholder="차감일수" class="sm:col-span-1 px-3 py-2 rounded-lg text-sm bg-zinc-50 dark:bg-[#1a1a1f] border border-zinc-200 dark:border-[#2c2c34] tabular-nums" />
+            <input id="leaveMemo" type="text" placeholder="사유 (예: 우리 소아과 접종)" class="sm:col-span-3 px-3 py-2 rounded-lg text-sm bg-zinc-50 dark:bg-[#1a1a1f] border border-zinc-200 dark:border-[#2c2c34]" />
+            <button type="submit" class="sm:col-span-2 py-2 px-3 rounded-lg bg-zinc-900 dark:bg-zinc-100 text-white dark:text-zinc-900 text-xs font-semibold hover:opacity-90">+ 등록</button>
+          </form>
+
+          <div class="overflow-x-auto">
+            <table class="w-full text-sm text-left">
+              <thead class="text-[11px] text-zinc-500 bg-zinc-50 dark:bg-[#18181d] border-b border-zinc-200 dark:border-[#26262c]">
+                <tr>
+                  <th class="px-4 py-2.5">사용일</th>
+                  <th class="px-4 py-2.5">대상</th>
+                  <th class="px-4 py-2.5">구분</th>
+                  <th class="px-4 py-2.5">차감</th>
+                  <th class="px-4 py-2.5">메모</th>
+                  <th class="px-4 py-2.5 text-center">삭제</th>
+                </tr>
+              </thead>
+              <tbody id="leaveTableBody" class="divide-y divide-zinc-200/70 dark:divide-[#232329]"></tbody>
+            </table>
+          </div>
+        </div>
+      </section>
+
+    </main>
+  </div>
+
+  <!-- 모바일 하단 네비게이션 바 -->
+  <nav class="lg:hidden fixed bottom-0 inset-x-0 z-30 bg-white/95 dark:bg-[#111114]/95 backdrop-blur-md border-t border-zinc-200 dark:border-[#26262c] grid grid-cols-5 py-1.5 px-1">
+    <button data-tab="dashboard" onclick="switchTab('dashboard')" class="mobile-nav-btn flex flex-col items-center gap-0.5 py-1 text-[10px] font-medium">
+      <span>📊</span><span>홈</span>
+    </button>
+    <button data-tab="ledger" onclick="switchTab('ledger')" class="mobile-nav-btn flex flex-col items-center gap-0.5 py-1 text-[10px] font-medium">
+      <span>📝</span><span>가계부</span>
+    </button>
+    <button data-tab="budget" onclick="switchTab('budget')" class="mobile-nav-btn flex flex-col items-center gap-0.5 py-1 text-[10px] font-medium">
+      <span>💰</span><span>예산</span>
+    </button>
+    <button data-tab="childcare" onclick="switchTab('childcare')" class="mobile-nav-btn flex flex-col items-center gap-0.5 py-1 text-[10px] font-medium">
+      <span>👶</span><span>육아</span>
+    </button>
+    <button data-tab="leave" onclick="switchTab('leave')" class="mobile-nav-btn flex flex-col items-center gap-0.5 py-1 text-[10px] font-medium">
+      <span>📅</span><span>연차</span>
+    </button>
+  </nav>
+
+  <!-- 가족 코드 공유 모달 -->
+  <div id="familyModal" class="fixed inset-0 z-50 hidden items-center justify-center bg-black/70 p-4">
+    <div class="w-full max-w-md rounded-2xl bg-white dark:bg-[#141417] border border-zinc-200 dark:border-[#26262c] p-6 space-y-4 shadow-2xl">
+      <div class="flex items-center justify-between">
+        <h3 class="text-base font-bold flex items-center gap-2">👨‍👩‍👧 가족 코드 공유 · 실시간 연결</h3>
+        <button onclick="closeFamilyModal()" class="text-zinc-400 hover:text-zinc-200">✕</button>
+      </div>
+      <p class="text-xs text-zinc-500 dark:text-zinc-400 leading-relaxed">
+        아내분과 <strong>똑같은 가족 코드(Room ID)</strong>를 입력하면 수입·지출, 예산, 우리 예방접종 체크리스트, 연차 내역이 실시간으로 동기화됩니다.
+      </p>
+      <div class="space-y-3">
+        <div>
+          <label class="block text-[11px] text-zinc-500 mb-1">현재 가족 코드 (Room ID)</label>
+          <div class="flex gap-2">
+            <input id="familyCodeInput" type="text" placeholder="예: woori-family-2026" class="flex-1 px-3 py-2 rounded-lg text-sm font-mono bg-zinc-50 dark:bg-[#1a1a1f] border border-zinc-200 dark:border-[#2c2c34]" />
+            <button onclick="copyFamilyCode()" class="px-3 py-2 rounded-lg border border-zinc-300 dark:border-[#2e2e36] text-xs font-medium hover:bg-zinc-100 dark:hover:bg-[#1f1f26]">복사</button>
+          </div>
+        </div>
+        <button onclick="joinFamilyRoom()" class="w-full py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white text-sm font-semibold transition">
+          이 가족 코드로 연결하기
+        </button>
+        <div class="p-3 rounded-xl bg-zinc-50 dark:bg-[#1a1a1f] border border-zinc-200 dark:border-[#26262c] text-[11px] text-zinc-500 dark:text-zinc-400 space-y-1">
+          <div>• <strong>스마트폰 앱처럼 쓰기:</strong> 사파리/크롬 공유 버튼 → <strong>홈 화면에 추가</strong></div>
+          <div>• <strong>내 접속 ID:</strong> <span id="myUidText" class="font-mono break-all">인증 대기 중...</span></div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- 백업 · 복원 모달 -->
+  <div id="backupModal" class="fixed inset-0 z-50 hidden items-center justify-center bg-black/70 p-4">
+    <div class="w-full max-w-md rounded-2xl bg-white dark:bg-[#141417] border border-zinc-200 dark:border-[#26262c] p-6 space-y-4 shadow-2xl">
+      <div class="flex items-center justify-between">
+        <h3 class="text-base font-bold">데이터 백업 · 복원 (JSON)</h3>
+        <button onclick="closeBackupModal()" class="text-zinc-400 hover:text-zinc-200">✕</button>
+      </div>
+      <p class="text-xs text-zinc-500 dark:text-zinc-400 leading-relaxed">
+        현재 가족 방의 모든 데이터를 JSON 파일로 백업하거나 복원하여 클라우드에 즉시 반영할 수 있습니다.
+      </p>
+      <div class="grid grid-cols-1 gap-2.5">
+        <button onclick="downloadJSONBackup()" class="w-full py-2.5 rounded-xl bg-zinc-900 dark:bg-zinc-100 text-white dark:text-zinc-900 text-sm font-semibold hover:opacity-90">
+          JSON 백업 파일 다운로드
+        </button>
+        <label class="w-full py-2.5 rounded-xl border border-zinc-300 dark:border-[#2e2e36] text-center text-sm font-medium cursor-pointer hover:bg-zinc-100 dark:hover:bg-[#1f1f26]">
+          JSON 파일 불러와서 복원하기
+          <input type="file" accept=".json" onchange="restoreJSONBackup(event)" class="hidden" />
+        </label>
+        <button onclick="resetToSampleData()" class="w-full py-2 rounded-xl text-xs text-rose-500 hover:bg-rose-500/10 mt-1">
+          초기 샘플 데이터로 되돌리기
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <!-- 토스트 알림 -->
+  <div id="toast" class="fixed bottom-20 lg:bottom-5 right-5 z-50 hidden px-4 py-2.5 rounded-xl bg-zinc-900 dark:bg-zinc-100 text-white dark:text-zinc-900 text-xs font-semibold shadow-lg"></div>
+
+  <!-- Firebase & 앱 로직 -->
+  <script type="module">
+    import { initializeApp } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-app.js";
+    import { getAuth, signInAnonymously, signInWithCustomToken } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-auth.js";
+    import { getFirestore, doc, onSnapshot, setDoc } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-firestore.js";
+
+    const CHILD_BIRTHDATE = new Date('2025-11-03T00:00:00');
+    const EXPENSE_CATEGORIES = ['식비', '생활용품', '주거/관리비', '교통/주유', '육아비', '병원/약국', '용돈', '기타'];
+    const INCOME_CATEGORIES = ['급여', '부수입', '육아수당', '기타'];
+
+    // 환경 변수
+    const appId = typeof __app_id !== 'undefined' ? __app_id : 'default-app-id';
+    let db = null;
+    let auth = null;
+    let currentUser = null;
+    let unsubscribeRoom = null;
+    let currentRoomId = 'woori-family-2026';
+    let myAuthor = '아빠';
+
+    // 기본 샘플 데이터
+    function getDefaultState() {
+      return {
+        theme: 'dark',
+        lastSaved: new Date().toLocaleTimeString('ko-KR', { hour12: false }),
+        monthlyBudget: 3200000,
+        categoryBudgets: {
+          '식비': 700000,
+          '육아비': 550000,
+          '생활용품': 250000,
+          '주거/관리비': 850000,
+          '교통/주유': 250000,
+          '병원/약국': 150000,
+          '용돈': 300000,
+          '기타': 150000,
+        },
+        leaveTotal: 20,
+        transactions: [
+          { id: 'tx1', date: '2026-12-25', author: '아빠', type: 'income', category: '급여', amount: 4200000, memo: '12월 월급' },
+          { id: 'tx2', date: '2026-12-25', author: '엄마', type: 'income', category: '육아수당', amount: 500000, memo: '부모급여 및 아동수당' },
+          { id: 'tx3', date: '2026-12-03', author: '아빠', type: 'expense', category: '주거/관리비', amount: 650000, memo: '아파트 관리비 및 대출이자' },
+          { id: 'tx4', date: '2026-12-08', author: '엄마', type: 'expense', category: '육아비', amount: 89000, memo: '우리 기저귀/물티슈 대량 구매' },
+          { id: 'tx5', date: '2026-12-12', author: '엄마', type: 'expense', category: '육아비', amount: 124000, memo: '유아식/분유 및 간식' },
+          { id: 'tx6', date: '2026-12-14', author: '아빠', type: 'expense', category: '병원/약국', amount: 32000, memo: '우리 소아과 진료 및 약국' },
+          { id: 'tx7', date: '2026-12-18', author: '엄마', type: 'expense', category: '식비', amount: 145000, memo: '주말 대형마트 장보기' },
+          { id: 'tx8', date: '2026-12-20', author: '엄마', type: 'expense', category: '육아비', amount: 78000, memo: '겨울 내복/의류 및 장난감' },
+          { id: 'tx9', date: '2026-12-22', author: '아빠', type: 'expense', category: '교통/주유', amount: 75000, memo: '주유' },
+          { id: 'tx10', date: '2026-12-24', author: '아빠', type: 'expense', category: '식비', amount: 88000, memo: '크리스마스 가족 외식' },
+          { id: 'tx11', date: '2026-12-26', author: '엄마', type: 'expense', category: '생활용품', amount: 43000, memo: '세제/화장지' },
+          // 이전 월 샘플
+          { id: 'm1', date: '2026-01-20', author: '아빠', type: 'income', category: '급여', amount: 4200000, memo: '1월 급여' },
+          { id: 'm1e', date: '2026-01-15', author: '엄마', type: 'expense', category: '식비', amount: 2150000, memo: '1월 총 생활비' },
+          { id: 'm1c', date: '2026-01-18', author: '엄마', type: 'expense', category: '육아비', amount: 420000, memo: '1월 기저귀/분유' },
+          { id: 'm2', date: '2026-02-20', author: '아빠', type: 'income', category: '급여', amount: 4200000, memo: '2월 급여' },
+          { id: 'm2e', date: '2026-02-15', author: '엄마', type: 'expense', category: '식비', amount: 2420000, memo: '2월 설 명절 지출 포함' },
+          { id: 'm2c', date: '2026-02-18', author: '엄마', type: 'expense', category: '육아비', amount: 390000, memo: '2월 분유/의류' },
+          { id: 'm3', date: '2026-03-20', author: '아빠', type: 'income', category: '급여', amount: 4200000, memo: '3월 급여' },
+          { id: 'm3e', date: '2026-03-15', author: '엄마', type: 'expense', category: '식비', amount: 2050000, memo: '3월 생활비' },
+          { id: 'm3c', date: '2026-03-18', author: '엄마', type: 'expense', category: '육아비', amount: 460000, memo: '3월 기저귀/병원비' },
+          { id: 'm10', date: '2026-10-20', author: '아빠', type: 'income', category: '급여', amount: 4200000, memo: '10월 급여' },
+          { id: 'm10e', date: '2026-10-15', author: '엄마', type: 'expense', category: '식비', amount: 1950000, memo: '10월 생활비' },
+          { id: 'm10c', date: '2026-10-18', author: '엄마', type: 'expense', category: '육아비', amount: 520000, memo: '10월 돌 촬영/의류' },
+          { id: 'm11', date: '2026-11-20', author: '아빠', type: 'income', category: '급여', amount: 4200000, memo: '11월 급여' },
+          { id: 'm11e', date: '2026-11-15', author: '엄마', type: 'expense', category: '식비', amount: 2450000, memo: '11월 돌잔치/생활비' },
+          { id: 'm11c', date: '2026-11-18', author: '엄마', type: 'expense', category: '육아비', amount: 610000, memo: '11월 돌잔치 의상/답례품' },
+        ],
+        fixedExpenses: [
+          { id: 'f1', name: '주택담보대출 이자', amount: 450000, day: 25 },
+          { id: 'f2', name: '아파트 관리비', amount: 200000, day: 28 },
+          { id: 'f3', name: '부부 통신비', amount: 95000, day: 15 },
+          { id: 'f4', name: '우리 태아/어린이보험', amount: 68000, day: 10 },
+          { id: 'f5', name: 'OTT/구독료', amount: 29000, day: 5 },
+        ],
+        checkups: [
+          { id: 'c1', title: 'BCG (결핵) 예방접종', due: '생후 4주 이내', done: true, note: '2025-11-26 완료' },
+          { id: 'c2', title: 'B형간염 1~3차', due: '0/1/6개월', done: true, note: '2026-05-10 3차 완료' },
+          { id: 'c3', title: '영유아 건강검진 1차', due: '생후 14~35일', done: true, note: '키/몸무게 정상' },
+          { id: 'c4', title: '영유아 건강검진 2차', due: '생후 4~6개월', done: true, note: '2026-04-20 완료' },
+          { id: 'c5', title: '영유아 건강검진 3차', due: '생후 9~12개월', done: true, note: '2026-10-15 완료' },
+          { id: 'c6', title: 'MMR 1차 / 수두 1차', due: '생후 12~15개월', done: false, note: '2027-01 소아과 예약 예정' },
+          { id: 'c7', title: '일본뇌염 1차', due: '생후 12~23개월', done: false, note: '' },
+          { id: 'c8', title: '영유아 건강검진 4차', due: '생후 18~24개월', done: false, note: '' },
+        ],
+        leaves: [
+          { id: 'l1', date: '2026-04-20', person: '엄마', type: '반차', days: 0.5, memo: '우리 영유아검진 2차 동행' },
+          { id: 'l2', date: '2026-07-13', person: '아빠', type: '연차', days: 1, memo: '여름 가족 휴가' },
+          { id: 'l3', date: '2026-10-15', person: '아빠', type: '돌봄휴가', days: 0, memo: '우리 3차 검진 및 접종' },
+          { id: 'l4', date: '2026-11-03', person: '아빠', type: '연차', days: 1, memo: '우리 첫 돌 생일' },
+        ],
+      };
+    }
+
+    let state = getDefaultState();
+
+    // 상태 배지 업데이트
+    function setSyncStatus(status, text) {
+      const dot = document.getElementById('syncStatusDot');
+      const mDot = document.getElementById('mobileSyncDot');
+      const txt = document.getElementById('lastSavedText');
+      const mTxt = document.getElementById('mobileSyncText');
+      const color = status === 'online' ? 'bg-emerald-500' : status === 'error' ? 'bg-rose-500' : 'bg-amber-500 animate-pulse';
+      if (dot) dot.className = `w-1.5 h-1.5 rounded-full ${color}`;
+      if (mDot) mDot.className = `w-1.5 h-1.5 rounded-full ${color}`;
+      if (txt) txt.textContent = text;
+      if (mTxt) mTxt.textContent = text;
+    }
+
+    // Firebase 초기화 및 인증
+    async function initFirebase() {
+      try {
+        if (typeof __firebase_config === 'undefined') {
+          setSyncStatus('error', '로컬 미리보기 모드');
+          renderAll();
+          return;
+        }
+        const firebaseConfig = JSON.parse(__firebase_config);
+        const app = initializeApp(firebaseConfig);
+        db = getFirestore(app);
+        auth = getAuth(app);
+
+        if (typeof __initial_auth_token !== 'undefined' && __initial_auth_token) {
+          const cred = await signInWithCustomToken(auth, __initial_auth_token);
+          currentUser = cred.user;
+        } else {
+          const cred = await signInAnonymously(auth);
+          currentUser = cred.user;
+        }
+
+        document.getElementById('myUidText').textContent = currentUser.uid;
+        subscribeToFamilyRoom(currentRoomId);
+      } catch (err) {
+        console.error('Firebase init error:', err);
+        setSyncStatus('error', '연결 오류 (로컬 동작)');
+        renderAll();
+      }
+    }
+
+    // 가족 방 실시간 구독 (onSnapshot)
+    function subscribeToFamilyRoom(roomId) {
+      if (!currentUser || !db) return;
+      if (unsubscribeRoom) unsubscribeRoom();
+
+      currentRoomId = roomId;
+      document.getElementById('headerRoomBadge').textContent = roomId;
+      document.getElementById('familyCodeInput').value = roomId;
+      setSyncStatus('loading', '동기화 중...');
+
+      const roomRef = doc(db, 'artifacts', appId, 'public', 'data', 'family_rooms', roomId);
+      unsubscribeRoom = onSnapshot(
+        roomRef,
+        async (snap) => {
+          if (snap.exists()) {
+            state = { ...getDefaultState(), ...snap.data() };
+            applyTheme();
+            renderAll();
+            setSyncStatus('online', `실시간 동기화됨 · ${state.lastSaved || ''}`);
+          } else {
+            // 처음 생성된 방이면 샘플 데이터 업로드
+            state = getDefaultState();
+            await saveState();
+            setSyncStatus('online', '새 가족 방 생성됨');
+          }
+        },
+        (error) => {
+          console.error('onSnapshot error:', error);
+          setSyncStatus('error', '동기화 권한 오류');
+        }
+      );
+    }
+
+    // Firestore 저장
+    async function saveState() {
+      state.lastSaved = new Date().toLocaleTimeString('ko-KR', { hour12: false });
+      renderAll();
+      if (!currentUser || !db) return;
+      try {
+        const roomRef = doc(db, 'artifacts', appId, 'public', 'data', 'family_rooms', currentRoomId);
+        await setDoc(roomRef, state);
+        setSyncStatus('online', `실시간 동기화됨 · ${state.lastSaved}`);
+      } catch (err) {
+        console.error('saveState error:', err);
+        setSyncStatus('error', '저장 실패');
+        showToast('클라우드 저장에 실패했습니다.');
+      }
+    }
+
+    // 토스트 알림
+    window.showToast = function (msg) {
+      const el = document.getElementById('toast');
+      el.textContent = msg;
+      el.classList.remove('hidden');
+      clearTimeout(window._toastTimer);
+      window._toastTimer = setTimeout(() => el.classList.add('hidden'), 2400);
+    };
+
+    function fmt(n) {
+      return Math.round(n || 0).toLocaleString('ko-KR');
+    }
+
+    // 작성자 전환
+    window.setAuthor = function (role) {
+      myAuthor = role;
+      const dadBtn = document.getElementById('authorBtnDad');
+      const momBtn = document.getElementById('authorBtnMom');
+      const activeCls = 'py-1.5 rounded-lg text-xs font-bold bg-zinc-900 text-white dark:bg-zinc-100 dark:text-zinc-900 shadow-sm';
+      const inactiveCls = 'py-1.5 rounded-lg text-xs font-medium text-zinc-500 hover:bg-zinc-200 dark:hover:bg-zinc-800';
+      dadBtn.className = role === '아빠' ? activeCls : inactiveCls;
+      momBtn.className = role === '엄마' ? activeCls : inactiveCls;
+      document.getElementById('formAuthorBadge').textContent = role === '아빠' ? '👨 아빠' : '👩 엄마';
+      showToast(`작성자가 [${role}]로 설정되었습니다.`);
+    };
+
+    // 테마 적용
+    function applyTheme() {
+      if (state.theme === 'dark') document.documentElement.classList.add('dark');
+      else document.documentElement.classList.remove('dark');
+    }
+
+    window.toggleTheme = function () {
+      state.theme = state.theme === 'dark' ? 'light' : 'dark';
+      applyTheme();
+      saveState();
+      showToast(state.theme === 'dark' ? '다크 모드로 전환했습니다.' : '라이트 모드로 전환했습니다.');
+    };
+
+    // 탭 전환
+    const TAB_TITLES = {
+      dashboard: '메인 대시보드',
+      ledger: '가계부 내역',
+      budget: '고정비 & 예산 관리',
+      childcare: '우리 육아 관리',
+      leave: '연차 / 돌봄 관리',
+    };
+
+    window.switchTab = function (tabId) {
+      document.querySelectorAll('.tab-content').forEach(el => el.classList.add('hidden'));
+      document.getElementById(`tab-${tabId}`).classList.remove('hidden');
+      document.getElementById('pageTitle').textContent = TAB_TITLES[tabId] || '';
+
+      document.querySelectorAll('.nav-btn').forEach(btn => {
+        const active = btn.dataset.tab === tabId;
+        btn.className = `nav-btn w-full flex items-center gap-2.5 px-3 py-2.5 rounded-xl text-sm font-medium transition-colors ${
+          active
+            ? 'bg-zinc-900 text-white dark:bg-[#222229] dark:text-zinc-100 border border-transparent dark:border-[#32323c]'
+            : 'text-zinc-600 dark:text-zinc-400 hover:bg-zinc-100 dark:hover:bg-[#1a1a1f]'
+        }`;
+      });
+
+      document.querySelectorAll('.mobile-nav-btn').forEach(btn => {
+        const active = btn.dataset.tab === tabId;
+        btn.className = `mobile-nav-btn flex flex-col items-center gap-0.5 py-1 text-[10px] font-semibold ${
+          active ? 'text-zinc-900 dark:text-zinc-100' : 'text-zinc-400 dark:text-zinc-500'
+        }`;
+      });
+
+      document.getElementById('sidebar').classList.add('-translate-x-full');
+      document.getElementById('sidebarOverlay').classList.add('hidden');
+      renderAll();
+    };
+
+    window.toggleMobileSidebar = function () {
+      document.getElementById('sidebar').classList.toggle('-translate-x-full');
+      document.getElementById('sidebarOverlay').classList.toggle('hidden');
+    };
+
+    // 자녀(배우리) 나이 계산
+    function getChildStats() {
+      const today = new Date();
+      const diffMs = today - CHILD_BIRTHDATE;
+      const days = Math.max(0, Math.floor(diffMs / (1000 * 60 * 60 * 24)));
+      let months = (today.getFullYear() - CHILD_BIRTHDATE.getFullYear()) * 12 + (today.getMonth() - CHILD_BIRTHDATE.getMonth());
+      if (today.getDate() < CHILD_BIRTHDATE.getDate()) months--;
+      months = Math.max(0, months);
+
+      let nextBday = new Date(today.getFullYear(), 10, 3);
+      if (nextBday < new Date(today.getFullYear(), today.getMonth(), today.getDate())) {
+        nextBday = new Date(today.getFullYear() + 1, 10, 3);
+      }
+      const bdayDiff = Math.ceil((nextBday - new Date(today.getFullYear(), today.getMonth(), today.getDate())) / (1000 * 60 * 60 * 24));
+      const nthBday = nextBday.getFullYear() - 2025;
+      return {
+        days, months, bdayDiff, nthBday,
+        nextBdayStr: `${nextBday.getFullYear()}.${String(nextBday.getMonth() + 1).padStart(2, '0')}.${String(nextBday.getDate()).padStart(2, '0')}`
+      };
+    }
+
+    function renderAll() {
+      renderDashboard();
+      renderLedger();
+      renderBudget();
+      renderChildcare();
+      renderLeave();
+    }
+
+    function renderDashboard() {
+      const now = new Date();
+      const currentMonthKey = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}`;
+      const daysInMonth = new Date(now.getFullYear(), now.getMonth() + 1, 0).getDate();
+      const dayNames = ['일', '월', '화', '수', '목', '금', '토'];
+      document.getElementById('todayDateBanner').textContent = `📅 ${now.getFullYear()}년 ${now.getMonth() + 1}월 ${now.getDate()}일 (${dayNames[now.getDay()]})`;
+      document.getElementById('dashMonthBadge').textContent = `${now.getMonth() + 1}월 기준`;
+
+      const monthTx = state.transactions.filter(t => t.date.startsWith(currentMonthKey));
+      const monthIncome = monthTx.filter(t => t.type === 'income').reduce((s, t) => s + Number(t.amount), 0);
+      const monthExpense = monthTx.filter(t => t.type === 'expense').reduce((s, t) => s + Number(t.amount), 0);
+      const monthChild = monthTx.filter(t => t.type === 'expense' && (t.category === '육아비' || t.category === '병원/약국')).reduce((s, t) => s + Number(t.amount), 0);
+      const fixedSum = state.fixedExpenses.reduce((s, f) => s + Number(f.amount), 0);
+      const remaining = state.monthlyBudget - monthExpense;
+
+      document.getElementById('dashRemainingBudget').textContent = fmt(remaining);
+      document.getElementById('dashTotalIncome').textContent = `${fmt(monthIncome)}원`;
+      document.getElementById('dashTotalExpense').textContent = `${fmt(monthExpense)}원`;
+      document.getElementById('dashTotalFixed').textContent = `${fmt(fixedSum)}원`;
+      document.getElementById('dashGoalBudget').textContent = `${fmt(state.monthlyBudget)}원`;
+
+      const statusBadge = document.getElementById('dashBudgetStatusBadge');
+      if (remaining >= 0) {
+        statusBadge.textContent = '안정적 관리 중';
+        statusBadge.className = 'px-2 py-0.5 rounded-md text-[11px] font-semibold bg-emerald-500/15 text-emerald-600 dark:text-emerald-400';
+      } else {
+        statusBadge.textContent = '예산 초과 주의';
+        statusBadge.className = 'px-2 py-0.5 rounded-md text-[11px] font-semibold bg-rose-500/15 text-rose-500';
+      }
+
+      const cs = getChildStats();
+      document.getElementById('sidebarChildAge').textContent = `생후 ${cs.months}개월 · D+${cs.days}`;
+      document.getElementById('dashChildMonths').textContent = `생후 ${cs.months}개월`;
+      document.getElementById('dashChildDaysBadge').textContent = `D+${cs.days}`;
+      document.getElementById('dashNextBirthday').textContent = `${cs.nthBday}번째 생일 D-${cs.bdayDiff}`;
+      const doneCheckups = state.checkups.filter(c => c.done).length;
+      document.getElementById('dashCheckupProgress').textContent = `${doneCheckups} / ${state.checkups.length}건`;
+      document.getElementById('dashChildExpenseSmall').textContent = `${fmt(monthChild)}원`;
+
+      const elapsedPct = Math.min(100, Math.round((now.getDate() / daysInMonth) * 100));
+      const usedPct = state.monthlyBudget > 0 ? Math.round((monthExpense / state.monthlyBudget) * 100) : 0;
+      const daysLeft = Math.max(1, daysInMonth - now.getDate() + 1);
+      document.getElementById('dashDailyAllowance').textContent = `${fmt(Math.max(0, remaining) / daysLeft)}원`;
+      document.getElementById('dashMonthElapsedText').textContent = `${elapsedPct}% (${now.getDate()}/${daysInMonth}일)`;
+      document.getElementById('dashMonthElapsedBar').style.width = `${elapsedPct}%`;
+      document.getElementById('dashBudgetUsedText').textContent = `${usedPct}%`;
+      const usedBar = document.getElementById('dashBudgetUsedBar');
+      usedBar.style.width = `${Math.min(100, usedPct)}%`;
+      usedBar.className = `h-full rounded-full transition-all duration-500 ${usedPct > 100 ? 'bg-rose-500' : usedPct > elapsedPct + 15 ? 'bg-amber-500' : 'bg-emerald-500'}`;
+
+      const tx2026 = state.transactions.filter(t => t.date.startsWith('2026-'));
+      const totalInc26 = tx2026.filter(t => t.type === 'income').reduce((s, t) => s + Number(t.amount), 0);
+      const totalExp26 = tx2026.filter(t => t.type === 'expense').reduce((s, t) => s + Number(t.amount), 0);
+      const leaveUsed = state.leaves.reduce((s, l) => s + Number(l.days), 0);
+      const leaveRem = Math.max(0, state.leaveTotal - leaveUsed);
+
+      document.getElementById('kpiAnnualSavings').textContent = fmt(totalInc26 - totalExp26);
+      document.getElementById('kpiMonthlyChild').textContent = fmt(monthChild);
+      document.getElementById('kpiLeaveRemaining').textContent = leaveRem;
+      document.getElementById('kpiLeaveUsedSub').textContent = `사용 ${leaveUsed}일 / 발생 ${state.leaveTotal}일`;
+      document.getElementById('kpiFixedTotal').textContent = fmt(fixedSum);
+      document.getElementById('kpiFixedCountSub').textContent = `총 ${state.fixedExpenses.length}건 등록됨`;
+
+      const chartBox = document.getElementById('monthlyChartContainer');
+      const monthlyData = Array.from({ length: 12 }, (_, i) => {
+        const key = `2026-${String(i + 1).padStart(2, '0')}`;
+        const list = state.transactions.filter(t => t.date.startsWith(key) && t.type === 'expense');
+        const exp = list.reduce((s, t) => s + Number(t.amount), 0);
+        const child = list.filter(t => t.category === '육아비' || t.category === '병원/약국').reduce((s, t) => s + Number(t.amount), 0);
+        return { month: i + 1, exp, child, isCurrent: (i + 1) === (now.getMonth() + 1) };
+      });
+      const maxExp = Math.max(...monthlyData.map(d => d.exp), 1000000);
+      chartBox.innerHTML = monthlyData.map(d => {
+        const hPct = Math.max(4, Math.round((d.exp / maxExp) * 100));
+        const cPct = d.exp > 0 ? Math.min(100, Math.round((d.child / d.exp) * 100)) : 0;
+        const manwon = Math.round(d.exp / 10000);
+        return `
+          <div class="flex-1 flex flex-col items-center h-full justify-end group">
+            <div class="text-[10px] font-medium text-zinc-500 dark:text-zinc-400 mb-1 tabular-nums">${manwon > 0 ? manwon : '-'}</div>
+            <div class="w-full max-w-[34px] relative rounded-t-lg overflow-hidden transition-all duration-300 ${d.isCurrent ? 'stripe-bar border border-amber-500/40' : 'bg-zinc-300 dark:bg-zinc-600/80'}" style="height:${hPct}%">
+              <div class="absolute bottom-0 inset-x-0 bg-emerald-500/85" style="height:${cPct}%"></div>
+            </div>
+            <div class="text-[11px] mt-2 font-medium ${d.isCurrent ? 'text-amber-500 font-bold' : 'text-zinc-500 dark:text-zinc-400'}">${d.month}월</div>
+          </div>
+        `;
+      }).join('');
+
+      const upcoming = [];
+      state.checkups.filter(c => !c.done).slice(0, 3).forEach(c => {
+        upcoming.push({ icon: '💉', title: c.title, sub: c.due, badge: '육아', cls: 'text-emerald-600 dark:text-emerald-400 bg-emerald-500/10' });
+      });
+      upcoming.push({ icon: '🎂', title: `우리 ${cs.nthBday}번째 생일`, sub: cs.nextBdayStr, badge: `D-${cs.bdayDiff}`, cls: 'text-amber-600 dark:text-amber-400 bg-amber-500/10' });
+      state.fixedExpenses.slice(0, 2).forEach(f => {
+        upcoming.push({ icon: '💳', title: f.name, sub: `매월 ${f.day}일 · ${fmt(f.amount)}원`, badge: '고정비', cls: 'text-zinc-600 dark:text-zinc-300 bg-zinc-200/70 dark:bg-zinc-800' });
+      });
+
+      document.getElementById('upcomingEventsList').innerHTML = upcoming.map(ev => `
+        <div class="flex items-center justify-between gap-3 p-3 rounded-xl bg-zinc-50 dark:bg-[#1a1a1f] border border-zinc-200/70 dark:border-[#26262c]">
+          <div class="flex items-center gap-2.5 min-w-0">
+            <span class="text-base">${ev.icon}</span>
+            <div class="min-w-0">
+              <div class="text-xs font-semibold truncate">${ev.title}</div>
+              <div class="text-[11px] text-zinc-500 dark:text-zinc-400 truncate">${ev.sub}</div>
+            </div>
+          </div>
+          <span class="shrink-0 text-[10px] font-semibold px-2 py-0.5 rounded-md ${ev.cls}">${ev.badge}</span>
+        </div>
+      `).join('');
+    }
+
+    // ==================== 가계부 내역 ====================
+    window.updateCategoryOptions = function () {
+      const type = document.getElementById('txType').value;
+      const cats = type === 'income' ? INCOME_CATEGORIES : EXPENSE_CATEGORIES;
+      document.getElementById('txCategory').innerHTML = cats.map(c => `<option value="${c}">${c}</option>`).join('');
+    };
+
+    window.handleLedgerSubmit = function (e) {
+      e.preventDefault();
+      const editId = document.getElementById('editTxId').value;
+      const item = {
+        id: editId || 'tx_' + Date.now(),
+        date: document.getElementById('txDate').value,
+        author: myAuthor,
+        type: document.getElementById('txType').value,
+        category: document.getElementById('txCategory').value,
+        amount: Number(document.getElementById('txAmount').value),
+        memo: document.getElementById('txMemo').value.trim(),
+      };
+      if (editId) {
+        const idx = state.transactions.findIndex(t => t.id === editId);
+        if (idx > -1) state.transactions[idx] = item;
+        showToast('내역이 수정되어 실시간 동기화되었습니다.');
+      } else {
+        state.transactions.unshift(item);
+        showToast('새 내역이 가족 방에 추가되었습니다.');
+      }
+      resetLedgerForm();
+      saveState();
+    };
+
+    window.editTransaction = function (id) {
+      const tx = state.transactions.find(t => t.id === id);
+      if (!tx) return;
+      document.getElementById('editTxId').value = tx.id;
+      document.getElementById('txDate').value = tx.date;
+      document.getElementById('txType').value = tx.type;
+      updateCategoryOptions();
+      document.getElementById('txCategory').value = tx.category;
+      document.getElementById('txAmount').value = tx.amount;
+      document.getElementById('txMemo').value = tx.memo;
+      document.getElementById('ledgerFormTitle').textContent = '내역 수정 중';
+      document.getElementById('ledgerSubmitBtn').textContent = '수정 완료';
+      document.getElementById('cancelEditBtn').classList.remove('hidden');
+      window.scrollTo({ top: 0, behavior: 'smooth' });
+    };
+
+    window.deleteTransaction = function (id) {
+      state.transactions = state.transactions.filter(t => t.id !== id);
+      saveState();
+      showToast('내역이 삭제되었습니다.');
+    };
+
+    window.resetLedgerForm = function () {
+      document.getElementById('ledgerForm').reset();
+      document.getElementById('editTxId').value = '';
+      document.getElementById('txDate').value = new Date().toISOString().slice(0, 10);
+      document.getElementById('txType').value = 'expense';
+      updateCategoryOptions();
+      document.getElementById('ledgerFormTitle').textContent = '새 수입 / 지출 기록';
+      document.getElementById('ledgerSubmitBtn').textContent = '+ 내역 추가';
+      document.getElementById('cancelEditBtn').classList.add('hidden');
+    };
+
+    window.renderLedger = function () {
+      const monthSel = document.getElementById('filterMonth');
+      const prevVal = monthSel.value;
+      const months = [...new Set(state.transactions.map(t => t.date.slice(0, 7)))].sort().reverse();
+      monthSel.innerHTML = '<option value="all">전체 월</option>' + months.map(m => `<option value="${m}">${m}</option>`).join('');
+      monthSel.value = months.includes(prevVal) ? prevVal : 'all';
+
+      const q = document.getElementById('filterSearch').value.trim().toLowerCase();
+      const ft = document.getElementById('filterType').value;
+      const fm = monthSel.value;
+
+      const list = [...state.transactions]
+        .sort((a, b) => b.date.localeCompare(a.date))
+        .filter(t => (ft === 'all' || t.type === ft) && (fm === 'all' || t.date.startsWith(fm)))
+        .filter(t => !q || (t.memo || '').toLowerCase().includes(q) || t.category.toLowerCase().includes(q) || (t.author || '').toLowerCase().includes(q));
+
+      document.getElementById('txCountBadge').textContent = `(${list.length}건)`;
+      const tbody = document.getElementById('ledgerTableBody');
+      if (!list.length) {
+        tbody.innerHTML = `<tr><td colspan="7" class="px-4 py-8 text-center text-xs text-zinc-500">조건에 맞는 내역이 없습니다.</td></tr>`;
+        return;
+      }
+      tbody.innerHTML = list.map(t => {
+        const isMom = t.author === '엄마';
+        return `
+        <tr class="hover:bg-zinc-50 dark:hover:bg-[#1a1a1f]/70 transition">
+          <td class="px-4 py-3 text-xs tabular-nums text-zinc-500 dark:text-zinc-400 whitespace-nowrap">${t.date}</td>
+          <td class="px-4 py-3 whitespace-nowrap">
+            <span class="text-[11px] px-2 py-0.5 rounded-full font-medium ${isMom ? 'bg-pink-500/15 text-pink-600 dark:text-pink-400' : 'bg-sky-500/15 text-sky-600 dark:text-sky-400'}">
+              ${isMom ? '👩 엄마' : '👨 아빠'}
+            </span>
+          </td>
+          <td class="px-4 py-3 whitespace-nowrap">
+            <span class="text-[11px] px-2 py-0.5 rounded-md font-semibold ${t.type === 'income' ? 'bg-emerald-500/15 text-emerald-600 dark:text-emerald-400' : 'bg-rose-500/15 text-rose-500'}">
+              ${t.type === 'income' ? '수입' : '지출'}
+            </span>
+          </td>
+          <td class="px-4 py-3 text-xs font-medium whitespace-nowrap">${t.category}</td>
+          <td class="px-4 py-3 text-xs text-zinc-600 dark:text-zinc-300">${t.memo || '-'}</td>
+          <td class="px-4 py-3 text-right text-xs font-bold tabular-nums whitespace-nowrap ${t.type === 'income' ? 'text-emerald-600 dark:text-emerald-400' : ''}">
+            ${t.type === 'income' ? '+' : '-'}${fmt(t.amount)}원
+          </td>
+          <td class="px-4 py-3 text-center whitespace-nowrap">
+            <button onclick="editTransaction('${t.id}')" class="text-[11px] px-2 py-1 rounded-md border border-zinc-200 dark:border-[#2e2e36] hover:bg-zinc-100 dark:hover:bg-[#23232a] mr-1">수정</button>
+            <button onclick="deleteTransaction('${t.id}')" class="text-[11px] px-2 py-1 rounded-md border border-rose-500/30 text-rose-500 hover:bg-rose-500/10">삭제</button>
+          </td>
+        </tr>
+      `}).join('');
+    };
+
+    // ==================== 고정비 & 예산 ====================
+    window.saveMonthlyBudget = function () {
+      const val = Number(document.getElementById('monthlyBudgetInput').value);
+      if (val >= 0) {
+        state.monthlyBudget = val;
+        saveState();
+        showToast('월 목표 예산이 실시간으로 저장되었습니다.');
+      }
+    };
+
+    window.handleFixedSubmit = function (e) {
+      e.preventDefault();
+      state.fixedExpenses.push({
+        id: 'f_' + Date.now(),
+        name: document.getElementById('fixedName').value.trim(),
+        amount: Number(document.getElementById('fixedAmount').value),
+        day: Number(document.getElementById('fixedDay').value),
+      });
+      e.target.reset();
+      saveState();
+      showToast('고정비 항목이 추가되었습니다.');
+    };
+
+    window.deleteFixed = function (id) {
+      state.fixedExpenses = state.fixedExpenses.filter(f => f.id !== id);
+      saveState();
+      showToast('고정비가 삭제되었습니다.');
+    };
+
+    function renderBudget() {
+      document.getElementById('monthlyBudgetInput').value = state.monthlyBudget;
+      const fixedSum = state.fixedExpenses.reduce((s, f) => s + Number(f.amount), 0);
+      document.getElementById('fixedSumHeader').textContent = `${fmt(fixedSum)}원`;
+
+      const now = new Date();
+      const monthKey = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}`;
+      const monthExp = state.transactions.filter(t => t.date.startsWith(monthKey) && t.type === 'expense');
+
+      document.getElementById('categoryBudgetBars').innerHTML = EXPENSE_CATEGORIES.map(cat => {
+        const spent = monthExp.filter(t => t.category === cat).reduce((s, t) => s + Number(t.amount), 0);
+        const goal = (state.categoryBudgets && state.categoryBudgets[cat]) || 200000;
+        const pct = Math.min(100, Math.round((spent / goal) * 100));
+        return `
+          <div>
+            <div class="flex justify-between text-xs mb-1">
+              <span class="font-medium">${cat}</span>
+              <span class="text-zinc-500 tabular-nums">${fmt(spent)} / ${fmt(goal)}원 (${pct}%)</span>
+            </div>
+            <div class="h-2 rounded-full bg-zinc-200 dark:bg-[#232329] overflow-hidden">
+              <div class="h-full rounded-full ${pct >= 100 ? 'bg-rose-500' : cat === '육아비' ? 'bg-emerald-500' : 'bg-zinc-600 dark:bg-zinc-300'}" style="width:${pct}%"></div>
+            </div>
+          </div>
+        `;
+      }).join('');
+
+      document.getElementById('fixedTableBody').innerHTML = state.fixedExpenses
+        .sort((a, b) => a.day - b.day)
+        .map(f => `
+          <tr>
+            <td class="px-3 py-2.5 text-xs font-medium">${f.name}</td>
+            <td class="px-3 py-2.5 text-xs text-zinc-500">매월 ${f.day}일</td>
+            <td class="px-3 py-2.5 text-xs font-bold text-right tabular-nums">${fmt(f.amount)}원</td>
+            <td class="px-3 py-2.5 text-center">
+              <button onclick="deleteFixed('${f.id}')" class="text-[11px] px-2 py-1 rounded-md text-rose-500 hover:bg-rose-500/10">삭제</button>
+            </td>
+          </tr>
+        `).join('');
+    }
+
+    // ==================== 우리 육아 관리 ====================
+    window.toggleCheckup = function (id) {
+      const c = state.checkups.find(x => x.id === id);
+      if (c) {
+        c.done = !c.done;
+        saveState();
+      }
+    };
+
+    window.updateCheckupNote = function (id, val) {
+      const c = state.checkups.find(x => x.id === id);
+      if (c) {
+        c.note = val;
+        saveState();
+      }
+    };
+
+    function renderChildcare() {
+      const cs = getChildStats();
+      document.getElementById('ccAgeMonths').textContent = `${cs.months}개월`;
+      document.getElementById('ccAgeDays').textContent = `생후 D+${cs.days}일 (2025.11.03생)`;
+      document.getElementById('ccNextBday').textContent = `D-${cs.bdayDiff}`;
+      document.getElementById('ccNextBdayDate').textContent = `${cs.nthBday}번째 생일 (${cs.nextBdayStr})`;
+
+      const childTx = state.transactions.filter(t => t.date.startsWith('2026-') && t.type === 'expense' && (t.category === '육아비' || t.category === '병원/약국'));
+      const totalChild = childTx.reduce((s, t) => s + Number(t.amount), 0);
+      document.getElementById('ccTotalExpense').textContent = `${fmt(totalChild)}원`;
+
+      const doneCnt = state.checkups.filter(c => c.done).length;
+      document.getElementById('ccDoneRatio').textContent = `${doneCnt} / ${state.checkups.length} 완료`;
+
+      document.getElementById('checkupListContainer').innerHTML = state.checkups.map(c => `
+        <div class="p-3.5 rounded-xl border ${c.done ? 'border-emerald-500/30 bg-emerald-500/5' : 'border-zinc-200 dark:border-[#26262c] bg-zinc-50 dark:bg-[#1a1a1f]'} flex flex-col sm:flex-row sm:items-center justify-between gap-2.5">
+          <label class="flex items-start gap-3 cursor-pointer flex-1">
+            <input type="checkbox" ${c.done ? 'checked' : ''} onchange="toggleCheckup('${c.id}')" class="mt-0.5 w-4 h-4 accent-emerald-500 rounded" />
+            <div>
+              <div class="text-xs font-bold ${c.done ? 'line-through text-zinc-400' : ''}">${c.title}</div>
+              <div class="text-[11px] text-zinc-500">${c.due}</div>
+            </div>
+          </label>
+          <input type="text" value="${c.note || ''}" onchange="updateCheckupNote('${c.id}', this.value)" placeholder="접종일/병원 메모" class="sm:w-44 px-2.5 py-1.5 rounded-lg text-[11px] bg-white dark:bg-[#121216] border border-zinc-200 dark:border-[#2c2c34] focus:outline-none" />
+        </div>
+      `).join('');
+
+      const groups = [
+        { name: '기저귀/물티슈', color: '#10b981', keys: ['기저귀', '물티슈'], amount: 0 },
+        { name: '분유/유아식', color: '#f59e0b', keys: ['분유', '유아식', '간식', '이유식'], amount: 0 },
+        { name: '의류/장난감', color: '#6366f1', keys: ['의류', '내복', '옷', '장난감', '의상', '돌'], amount: 0 },
+        { name: '병원/약국', color: '#f43f5e', keys: ['병원', '소아과', '약국', '진료', '접종'], amount: 0 },
+        { name: '어린이집/교육비', color: '#06b6d4', keys: ['어린이집', '교구', '교육', '책'], amount: 0 },
+        { name: '기타 육아비', color: '#71717a', keys: [], amount: 0 },
+      ];
+      childTx.forEach(t => {
+        const memo = (t.memo || '').toLowerCase();
+        if (t.category === '병원/약국') {
+          groups[3].amount += Number(t.amount);
+        } else {
+          const matched = groups.slice(0, 5).find(g => g.keys.some(k => memo.includes(k)));
+          if (matched) matched.amount += Number(t.amount);
+          else groups[5].amount += Number(t.amount);
+        }
+      });
+
+      const sumAll = Math.max(1, groups.reduce((s, g) => s + g.amount, 0));
+      let acc = 0;
+      const gradientParts = groups.map(g => {
+        const pct = (g.amount / sumAll) * 100;
+        const part = `${g.color} ${acc}% ${acc + pct}%`;
+        acc += pct;
+        return part;
+      }).join(', ');
+
+      document.getElementById('ccDonutContainer').innerHTML = `
+        <div class="relative w-36 h-36 rounded-full flex items-center justify-center" style="background: conic-gradient(${gradientParts})">
+          <div class="w-24 h-24 rounded-full bg-white dark:bg-[#141417] flex flex-col items-center justify-center">
+            <span class="text-[10px] text-zinc-500">총 육아비</span>
+            <span class="text-xs font-extrabold tabular-nums">${Math.round(totalChild / 10000)}만 원</span>
+          </div>
+        </div>
+      `;
+
+      document.getElementById('ccBreakdownBars').innerHTML = groups.map(g => {
+        const pct = Math.round((g.amount / sumAll) * 100);
+        return `
+          <div class="flex items-center justify-between text-xs">
+            <span class="flex items-center gap-2">
+              <span class="w-2.5 h-2.5 rounded-full" style="background:${g.color}"></span>
+              <span class="font-medium">${g.name}</span>
+            </span>
+            <span class="tabular-nums font-semibold">${fmt(g.amount)}원 <span class="text-zinc-500 font-normal">(${pct}%)</span></span>
+          </div>
+        `;
+      }).join('');
+    }
+
+    // ==================== 연차 / 돌봄 관리 ====================
+    window.saveTotalLeave = function () {
+      state.leaveTotal = Number(document.getElementById('leaveTotalInput').value) || 0;
+      saveState();
+      showToast('발생 연차가 수정되었습니다.');
+    };
+
+    window.autoFillLeaveDays = function () {
+      const type = document.getElementById('leaveType').value;
+      const map = { '연차': 1, '반차': 0.5, '돌봄휴가': 0, '특별휴가': 0 };
+      document.getElementById('leaveDays').value = map[type] ?? 1;
+    };
+
+    window.handleLeaveSubmit = function (e) {
+      e.preventDefault();
+      state.leaves.unshift({
+        id: 'l_' + Date.now(),
+        date: document.getElementById('leaveDate').value,
+        person: document.getElementById('leavePerson').value,
+        type: document.getElementById('leaveType').value,
+        days: Number(document.getElementById('leaveDays').value),
+        memo: document.getElementById('leaveMemo').value.trim(),
+      });
+      e.target.reset();
+      document.getElementById('leaveDate').value = new Date().toISOString().slice(0, 10);
+      saveState();
+      showToast('연차/돌봄 내역이 실시간으로 등록되었습니다.');
+    };
+
+    window.deleteLeave = function (id) {
+      state.leaves = state.leaves.filter(l => l.id !== id);
+      saveState();
+      showToast('연차 내역이 삭제되었습니다.');
+    };
+
+    function renderLeave() {
+      document.getElementById('leaveTotalInput').value = state.leaveTotal;
+      const used = state.leaves.reduce((s, l) => s + Number(l.days), 0);
+      document.getElementById('leaveUsedDisplay').textContent = `${used}일`;
+      document.getElementById('leaveRemainingDisplay').textContent = `${Math.max(0, state.leaveTotal - used)}일`;
+
+      document.getElementById('leaveTableBody').innerHTML = [...state.leaves]
+        .sort((a, b) => b.date.localeCompare(a.date))
+        .map(l => {
+          const isMom = l.person === '엄마';
+          return `
+          <tr>
+            <td class="px-4 py-2.5 text-xs tabular-nums text-zinc-500">${l.date}</td>
+            <td class="px-4 py-2.5 text-xs">
+              <span class="px-2 py-0.5 rounded-full font-medium ${isMom ? 'bg-pink-500/15 text-pink-600 dark:text-pink-400' : 'bg-sky-500/15 text-sky-600 dark:text-sky-400'}">
+                ${isMom ? '👩 엄마' : '👨 아빠'}
+              </span>
+            </td>
+            <td class="px-4 py-2.5 text-xs font-medium">${l.type}</td>
+            <td class="px-4 py-2.5 text-xs tabular-nums">${l.days}일</td>
+            <td class="px-4 py-2.5 text-xs text-zinc-600 dark:text-zinc-300">${l.memo || '-'}</td>
+            <td class="px-4 py-2.5 text-center">
+              <button onclick="deleteLeave('${l.id}')" class="text-[11px] px-2 py-1 rounded-md text-rose-500 hover:bg-rose-500/10">삭제</button>
+            </td>
+          </tr>
+        `}).join('');
+    }
+
+    // ==================== 가족 코드 모달 ====================
+    window.openFamilyModal = function () {
+      const m = document.getElementById('familyModal');
+      document.getElementById('familyCodeInput').value = currentRoomId;
+      m.classList.remove('hidden');
+      m.classList.add('flex');
+    };
+    window.closeFamilyModal = function () {
+      const m = document.getElementById('familyModal');
+      m.classList.add('hidden');
+      m.classList.remove('flex');
+    };
+    window.copyFamilyCode = function () {
+      const input = document.getElementById('familyCodeInput');
+      input.select();
+      document.execCommand('copy');
+      showToast('가족 코드가 복사되었습니다. 아내분께 공유해 보세요!');
+    };
+    window.joinFamilyRoom = function () {
+      const code = document.getElementById('familyCodeInput').value.trim();
+      if (!code) {
+        showToast('가족 코드를 입력해 주세요.');
+        return;
+      }
+      subscribeToFamilyRoom(code);
+      closeFamilyModal();
+      showToast(`[${code}] 가족 방에 연결했습니다.`);
+    };
+
+    // ==================== 백업 · 복원 · CSV ====================
+    window.openBackupModal = function () {
+      const m = document.getElementById('backupModal');
+      m.classList.remove('hidden');
+      m.classList.add('flex');
+    };
+    window.closeBackupModal = function () {
+      const m = document.getElementById('backupModal');
+      m.classList.add('hidden');
+      m.classList.remove('flex');
+    };
+
+    window.downloadJSONBackup = function () {
+      const blob = new Blob([JSON.stringify(state, null, 2)], { type: 'application/json' });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = `우리집_가계부_백업_${new Date().toISOString().slice(0, 10)}.json`;
+      a.click();
+      URL.revokeObjectURL(url);
+      showToast('JSON 백업 파일이 다운로드되었습니다.');
+    };
+
+    window.restoreJSONBackup = function (event) {
+      const file = event.target.files[0];
+      if (!file) return;
+      const reader = new FileReader();
+      reader.onload = function (e) {
+        try {
+          const parsed = JSON.parse(e.target.result);
+          if (!parsed.transactions) throw new Error('유효하지 않은 백업 파일');
+          state = { ...getDefaultState(), ...parsed };
+          saveState();
+          applyTheme();
+          closeBackupModal();
+          showToast('백업 데이터가 성공적으로 복원·동기화되었습니다.');
+        } catch {
+          showToast('올바른 JSON 백업 파일이 아닙니다.');
+        }
+      };
+      reader.readAsText(file);
+    };
+
+    window.resetToSampleData = function () {
+      state = getDefaultState();
+      saveState();
+      applyTheme();
+      closeBackupModal();
+      showToast('초기 샘플 데이터로 복구되었습니다.');
+    };
+
+    window.exportCSV = function () {
+      const headers = ['날짜', '작성자', '구분', '카테고리', '금액', '메모'];
+      const rows = state.transactions
+        .sort((a, b) => b.date.localeCompare(a.date))
+        .map(t => [
+          t.date,
+          t.author || '아빠',
+          t.type === 'income' ? '수입' : '지출',
+          t.category,
+          t.amount,
+          `"${(t.memo || '').replace(/"/g, '""')}"`
+        ].join(','));
+      const csvContent = '\uFEFF' + [headers.join(','), ...rows].join('\n');
+      const blob = new Blob([csvContent], { type: 'text/csv;charset=utf-8;' });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = `우리집_가계부_내역_${new Date().toISOString().slice(0, 10)}.csv`;
+      a.click();
+      URL.revokeObjectURL(url);
+      showToast('엑셀(CSV) 파일이 다운로드되었습니다.');
+    };
+
+    // 초기화
+    window.addEventListener('DOMContentLoaded', () => {
+      applyTheme();
+      setAuthor('아빠');
+      const todayStr = new Date().toISOString().slice(0, 10);
+      document.getElementById('txDate').value = todayStr;
+      document.getElementById('leaveDate').value = todayStr;
+      updateCategoryOptions();
+      switchTab('dashboard');
+      initFirebase();
+    });
+  </script>
+</body>
+</html>
